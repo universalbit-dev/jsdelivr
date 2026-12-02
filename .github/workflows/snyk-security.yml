@@ -56,6 +56,14 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
+          if ! find . -maxdepth 4 -not -path '*/.*' -not -path './node_modules*' \
+            -not -path '*/vendor/*' -not -path '*/ios/*' -not -path '*/android/*' -not -path '*/jupyterlite/*' \
+            \( -name 'package.json' -o -name 'requirements.txt' -o -name 'pyproject.toml' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' \) \
+            | grep -q .; then
+            echo "No supported manifest files found; skipping snyk test."
+            exit 0
+          fi
+
           npx --yes snyk@latest test \
             --all-projects \
             --exclude=**/vendor/**,**/ios/**,**/android/**,**/jupyterlite/** \
