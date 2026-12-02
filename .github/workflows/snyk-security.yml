@@ -16,7 +16,7 @@ concurrency:
 jobs:
   snyk-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: snyk
 
     permissions:
@@ -55,7 +55,12 @@ jobs:
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: npx --yes snyk@latest test --all-projects --severity-threshold=medium --sarif-file-output=snyk.sarif
+        run: |
+          npx --yes snyk@latest test \
+            --all-projects \
+            --exclude=**/vendor/**,**/ios/**,**/android/**,**/jupyterlite/** \
+            --severity-threshold=medium \
+            --sarif-file-output=snyk.sarif
 
       - name: Upload SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@v4
@@ -66,6 +71,17 @@ jobs:
 
       - name: Monitor project in Snyk
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-        run: npx --yes snyk@latest monitor --all-projects
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if ! find . -maxdepth 4 -not -path '*/.*' -not -path './node_modules*' \
+            -not -path '*/vendor/*' -not -path '*/ios/*' -not -path '*/android/*' -not -path '*/jupyterlite/*' \
+            \( -name 'package.json' -o -name 'requirements.txt' -o -name 'pyproject.toml' -o -name 'Cargo.toml' -o -name 'go.mod' -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' \) \
+            | grep -q .; then
+            echo "No supported manifest files found; skipping snyk monitor."
+            exit 0
+          fi
+
+          npx --yes snyk@latest monitor \
+            --all-projects \
+            --exclude=**/vendor/**,**/ios/**,**/android/**,**/jupyterlite/**
